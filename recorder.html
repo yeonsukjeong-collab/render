@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>회의 녹음</title>
+<button id="btn" style="font-size:20px;padding:12px 20px">🎤 녹음 시작</button>
+<p id="status"></p>
+<div id="text"></div>
+<script>
+const $ = id => document.getElementById(id);
+const target = new URLSearchParams(location.search).get('origin') || '';
+const okTarget = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(target);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let on = false;
+
+if (!SR) {
+  $('status').textContent = 'Chrome 또는 Edge에서 열어 주세요.';
+  $('btn').disabled = true;
+} else {
+  const rec = new SR();
+  rec.lang = 'ko-KR';
+  rec.continuous = true;
+
+  rec.onresult = e => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (!e.results[i].isFinal) continue;
+      const t = e.results[i][0].transcript.trim();
+      if (!t) continue;
+      $('text').append(t + ' ');
+      if (window.opener && okTarget) {
+        window.opener.postMessage({ type: 'transcript', text: t }, target);
+      }
+    }
+  };
+  rec.onerror = e => {
+    $('status').textContent = '오류: ' + e.error;
+    if (e.error !== 'no-speech') on = false;
+  };
+  rec.onend = () => {
+    if (on) rec.start();
+    else $('btn').textContent = '🎤 녹음 시작';
+  };
+
+  $('btn').onclick = () => {
+    on = !on;
+    if (on) {
+      $('status').textContent = '';
+      rec.start();
+      $('btn').textContent = '⏹ 녹음 중지';
+    } else {
+      rec.stop();
+    }
+  };
+}
+</script>
+</html>
